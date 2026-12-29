@@ -1,0 +1,13 @@
+{
+  "name": "trace-lite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Помощник аналитика: подозрительные переводы, цепочки посредников, граф связей",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "results": "node scripts/make-results.js",
+    "test": "node scripts/test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {}
+}

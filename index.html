@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TRACE Lite</title>
+<meta name="claude:search" content="Рабочее место аналитика банка для поиска подозрительных переводов. Человек загружает свою таблицу CSV или Excel, сортирует и фильтрует операции, выбирает нужные счета, сам соединяет счета на доске и проверяет, обычное ли это движение денег, видит схемы в виде линий метро, список рисков с причинами, граф связей, карточку каждого счёта и справку для расследования. Антифрод, money mules, transaction monitoring dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#map" aria-label="TRACE Lite, к доске связей"><svg viewBox="0 0 46 26" aria-hidden="true"><path d="M5 6h9l14 14h13" fill="none" stroke="var(--red)" stroke-width="6"/><circle cx="6" cy="6" r="4.5" class="st"/><circle cx="39" cy="20" r="4.5" class="st"/></svg>TRACE Lite</a>
+  <label class="btn up" for="file">Загрузить таблицу</label>
+  <nav class="scroll" id="nav" aria-label="Разделы">
+    <a href="#map">Связи</a><a href="#data">Данные</a><a href="#risks">Риски</a><a href="#graph">Граф</a><a href="#investigate">Расследование</a><a href="#crypto">Кошельки</a><a href="#method">Метод</a>
+  </nav>
+</header>
+<p id="notice" class="notice" role="status" hidden></p>
+
+<main>
+<section id="v-map" class="view">
+  <div class="band hero">
+    <h1 id="mapTitle">Найдите подозрительные переводы</h1>
+    <p class="lead">Мошенники быстро пересылают деньги с одного счёта на другой, чтобы запутать след. Этот сайт показывает, куда шли деньги и какие переводы стоит проверить.</p>
+    <h2>Как пользоваться</h2>
+    <ol class="steps">
+      <li><b>Выберите два счёта.</b> Каждый кружок ниже это счёт. Нажмите сначала на тот, откуда ушли деньги, потом на тот, куда они пришли.</li>
+      <li><b>Нажмите «Проверить связь».</b> Сайт найдёт переводы между ними.</li>
+      <li><b>Посмотрите ответ.</b> Зелёная линия значит, что всё в порядке. Красная значит, что переводы подозрительные, и сайт предложит расследование.</li>
+    </ol>
+    <div class="acts"><button class="btn go" id="tourGo">Показать на примере</button><label class="btn quiet" for="file">Загрузить свою таблицу</label></div>
+    <p class="note" id="nowFile"></p>
+    <div id="tour" class="tour" hidden><p id="tourText" aria-live="polite"></p><div class="acts"><button class="btn" id="tourNext">Дальше</button><button class="link" id="tourEnd">Закончить пример</button></div></div>
+    <div class="canvas board"><svg id="bSvg" role="group" aria-label="Доска связей"></svg></div>
+    <p id="bTip" role="status"></p>
+    <div class="links" id="bNext"></div>
+    <ul class="blinks" id="bLinks"></ul>
+    <div class="acts"><button class="btn go" id="bCheck">Проверить связь</button><button class="btn quiet" id="bUndo">Отменить шаг</button><button class="btn quiet" id="bClear">Убрать все связи</button></div>
+    <div id="bOut" aria-live="polite"></div>
+    <h2>Нужен другой счёт?</h2>
+    <div class="tools"><input id="bAcc" list="accList" aria-label="Добавить счёт" placeholder="Например, ACC0127" autocomplete="off"><button class="btn quiet" id="bAdd">Добавить на доску</button><button class="btn quiet" id="bDeal">Показать другие счета</button></div>
+  </div>
+  <div class="band">
+    <h2 style="margin-top:0">Что есть на сайте</h2>
+    <ul class="guide">
+      <li><a href="#data">Данные</a>Таблица всех переводов. Здесь её можно сортировать, фильтровать и скачать.</li>
+      <li><a href="#risks">Риски</a>Список переводов, сначала самые подозрительные. У каждого написано, почему.</li>
+      <li><a href="#graph">Граф</a>Рисунок: кто кому переводил деньги.</li>
+      <li><a href="#investigate">Расследование</a>Справка по одному счёту: что не так и что проверить.</li>
+      <li><a href="#crypto">Кошельки</a>Поиск похожих переводов в криптовалюте. Дополнительный раздел.</li>
+      <li><a href="#method">Метод</a>Как считается оценка и где сайт может ошибиться.</li>
+    </ul>
+    <h2>Что значат слова</h2>
+    <dl class="words">
+      <div><dt>Риск от 0 до 100</dt><dd>Насколько перевод необычный. До 39 низкий, от 40 до 69 средний, от 70 высокий. Высокий риск не значит, что человек виноват.</dd></div>
+      <div><dt>Посредник</dt><dd>Счёт, который получил деньги и почти сразу отправил их дальше.</dd></div>
+      <div><dt>Схема</dt><dd>Несколько переводов, которые вместе выглядят подозрительно.</dd></div>
+    </dl>
+    <h2>Открытый файл</h2>
+    <dl class="kpi" id="kpi" style="margin-top:0"></dl>
+    <div class="acts" style="margin-top:24px"><button class="btn quiet" id="showLines" aria-expanded="false" aria-controls="found">Показать найденные схемы</button></div>
+    <div id="found" hidden>
+      <h2 id="foundTitle"></h2>
+      <p class="note">Кружок на линии это счёт. Нажмите на него, чтобы открыть карточку. Число над линией показывает сумму перевода.</p>
+      <div class="chips" id="lineFilter" role="group" aria-label="Тип схемы"></div>
+      <div class="lines" id="lines"></div>
+    </div>
+    <p class="note" style="margin-top:28px">Follow the money. Reveal the network. Protect the people.</p>
+  </div>
+</section>
+
+<section id="v-data" class="view" hidden>
+  <div class="band">
+    <h1>Данные</h1>
+    <div class="load">
+      <label class="drop" id="drop" for="file"><b>Загрузить свою таблицу</b><span>CSV или Excel. Выберите файл или перетащите его сюда. Если колонки называются иначе, вы сможете указать, где что. Файл остаётся в браузере и никуда не отправляется.</span><input type="file" id="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv"></label>
+      <div>
+        <h2 id="fileName">Файл не загружен</h2>
+        <ul class="checks" id="checks"></ul>
+        <div class="acts"><button id="template" class="btn quiet">Скачать шаблон</button><button id="demo" class="btn quiet">Вернуть демо-файл</button></div>
+      </div>
+    </div>
+    <div id="dataErrors"></div>
+    <form id="mapper" class="err" hidden></form>
+    <dl class="kpi" id="dataKpi"></dl>
+    <h2>Таблица операций</h2>
+    <div class="picked" data-picked></div>
+    <div class="filters" id="dataFilters">
+      <label>Поиск<input type="search" id="dataSearch" placeholder="Номер, счёт или город"></label>
+      <label>Уровень риска<select id="dfLevel"><option value="">Все</option><option value="high">Высокий, 70–100</option><option value="mid">Средний, 40–69</option><option value="low">Низкий, 0–39</option></select></label>
+      <label>Канал<select id="dfChannel"></select></label>
+      <label>Город<select id="dfCity"></select></label>
+      <label>Сумма от<input type="number" id="dfMin" min="0" inputmode="numeric" placeholder="0"></label>
+      <label>Сумма до<input type="number" id="dfMax" min="0" inputmode="numeric" placeholder="без предела"></label>
+      <label>Дата с<input type="date" id="dfFrom"></label>
+      <label>Дата по<input type="date" id="dfTo"></label>
+      <label>Сортировка<select id="dfSort"><option value="">Как в файле</option><option value="risk:-1">Сначала рискованные</option><option value="amount:-1">Сначала крупные</option><option value="amount:1">Сначала мелкие</option><option value="t:-1">Сначала новые</option><option value="t:1">Сначала старые</option><option value="from:1">По отправителю</option><option value="to:1">По получателю</option><option value="custom" hidden>По колонке</option></select></label>
+      <label>Строк на странице<select id="dfSize"><option>25</option><option>50</option><option>100</option></select></label>
+    </div>
+    <div class="acts"><button class="btn quiet" id="dfReset">Сбросить фильтры</button><button class="btn" id="saveTable">Скачать эту таблицу</button></div>
+    <p class="note" id="dataCount" role="status"></p>
+    <div class="scroll"><table id="dataTable"></table></div>
+    <div class="pager" id="dataPager"></div>
+  </div>
+</section>
+
+<section id="v-risks" class="view" hidden>
+  <div class="band">
+    <h1>Риски</h1>
+    <p class="note">Оценка подсказывает, что проверить первым. Это не обвинение: решение принимает аналитик.</p>
+    <div class="chips" id="riskMode" role="group" aria-label="Что показать"><button data-m="tx" class="on">Операции</button><button data-m="acc">Счета</button></div>
+    <div class="picked" data-picked></div>
+    <div class="tools">
+      <input type="search" id="riskSearch" placeholder="Номер или счёт" aria-label="Поиск">
+      <select id="riskLevel" aria-label="Уровень риска"><option value="">Все уровни</option><option value="high">Высокий, 70–100</option><option value="mid">Средний, 40–69</option><option value="low">Низкий, 0–39</option><option value="marked">Отмечены для проверки</option></select>
+      <select id="riskType" aria-label="Причина"></select>
+      <select id="riskSort" aria-label="Сортировка"></select>
+      <button id="saveResults" class="btn">Скачать results.csv</button>
+    </div>
+    <p id="riskCount" class="note" role="status"></p>
+    <ul class="risks" id="riskList"></ul>
+    <div class="pager" id="riskPager"></div>
+  </div>
+</section>
+
+<section id="v-graph" class="view" hidden>
+  <div class="band">
+    <h1>Граф связей</h1>
+    <div class="tools">
+      <input id="graphAcc" list="accList" aria-label="Счёт" placeholder="ACC0127" autocomplete="off">
+      <div class="chips" id="graphDepth" role="group" aria-label="Глубина"><button data-d="1">1 шаг</button><button data-d="2" class="on">2 шага</button><button data-d="0">Вся схема</button><button data-d="-1">Выбранные счета</button></div>
+      <label class="tick"><input type="checkbox" id="graphOnly"> Только подозрительные переводы</label>
+    </div>
+    <div class="picked" data-picked></div>
+    <p id="graphInfo" class="note" role="status"></p>
+    <div class="canvas"><svg id="graphSvg" role="group" aria-label="Граф переводов между счетами"></svg></div>
+    <div class="tools"><button id="play" class="btn">Показать движение денег</button><button id="graphCard" class="btn quiet">Открыть карточку</button><div class="zoom"><button id="zin" aria-label="Приблизить">+</button><button id="zout" aria-label="Отдалить">−</button><button id="zfit" aria-label="Показать целиком">⤢</button></div></div>
+    <p class="key"><span class="k high"></span>высокий риск <span class="k mid"></span>средний <span class="k low"></span>низкий <span class="k shop"></span>похож на магазин <span class="k edge"></span>подозрительный перевод</p>
+    <h2>Группы связанных счетов</h2>
+    <p class="note">Счета, соединённые подозрительными переводами. Магазины не учитываются, иначе они связали бы всех со всеми.</p>
+    <div class="groups" id="groups"></div>
+  </div>
+</section>
+
+<section id="v-investigate" class="view" hidden>
+  <div class="band">
+    <h1>Расследование</h1>
+    <div class="tools"><input id="invAcc" list="accList" aria-label="Счёт" placeholder="ACC0127" autocomplete="off"><button id="invGo" class="btn">Расследовать</button></div>
+    <div class="chips" id="invTop" role="group" aria-label="Счета с самым высоким риском"></div>
+    <div id="inv"></div>
+  </div>
+</section>
+
+<section id="v-crypto" class="view" hidden>
+  <div class="band">
+    <h1>Кошельки</h1>
+    <p class="note">Сравнивает переводы на подозрительные счета с крипто-переводами: похожая сумма вскоре после поступления может значить, что деньги вывели в криптовалюту. Совпадение не доказывает связь.</p>
+    <div class="load">
+      <label class="drop" for="cryptoFile"><b>Загрузить CSV с крипто-переводами</b><span>Колонки: tx_hash, timestamp, wallet_from, wallet_to, amount_kzt</span><input type="file" id="cryptoFile" accept=".csv,.txt,text/csv"></label>
+      <div><h2>Нет своего файла?</h2><p>Учебный пример содержит 9 вымышленных переводов под демо-файл.</p><button id="cryptoDemo" class="btn quiet">Открыть учебный пример</button></div>
+    </div>
+    <div id="cryptoOut"></div>
+  </div>
+</section>
+
+<section id="v-method" class="view" hidden>
+  <div class="band prose">
+    <h1>Метод и ограничения</h1>
+    <h2>Решение принимает человек</h2>
+    <p>Риск-скор не повод обвинять человека или замораживать его деньги. Он показывает, где проверить внимательнее. Поэтому здесь можно только отметить операцию или счёт для проверки.</p>
+    <h2>Как складывается оценка</h2>
+    <p>Каждый признак добавляет баллы, сумма ограничена шкалой 0–100. Состав оценки открывается по нажатию на операцию. Город, канал и возраст счёта сами по себе не поднимают риск до высокого.</p>
+    <div class="scroll"><table id="rules"></table></div>
+    <p>Крупной считаем сумму от 100 000 ₸. Если обычные переводы в вашей таблице намного больше или меньше, чем 3–30 тысяч, берём порог в 10 обычных сумм.</p>
+    <h2>Где система ошибается</h2>
+    <ul>
+      <li><b>Крупная покупка.</b> Человек купил машину, и перевод выглядит необычно. Оплату получателю, похожему на магазин, мы оставляем на среднем уровне. Перевод частному лицу за ту же машину получит высокий.</li>
+      <li><b>Сбор денег.</b> Подарок коллеге похож на счёт-сборщик. Отличие в том, что собранное не уходит сразу дальше. Если уйдёт, система ошибётся.</li>
+      <li><b>Семейный бюджет.</b> Деньги между родственниками тоже могут пройти по кругу.</li>
+      <li><b>Одна карта на двоих.</b> Дополнительная карта у родственника в другом городе выглядит как карта в двух городах.</li>
+      <li><b>Короткая история.</b> У счёта с одной-двумя операциями «обычная сумма» неизвестна, берём среднюю по файлу.</li>
+      <li><b>Пропуски.</b> Цепочку, где деньги лежат дольше часа или теряют больше 20% на шаге, система не увидит.</li>
+    </ul>
+    <h2>Проверка точности</h2>
+    <p>Если есть разметка, загрузите CSV с колонками transaction_id и label (1 или 0). Посчитаем precision и recall и покажем ошибки.</p>
+    <label class="btn quiet" for="labels">Загрузить разметку<input type="file" id="labels" accept=".csv,text/csv" class="vh"></label>
+    <div id="qualityOut"></div>
+    <h2>Второе мнение: Isolation Forest</h2>
+    <p id="mlOut"></p>
+    <h2>Данные</h2>
+    <p>Все счета и операции вымышлены. Файлы обрабатываются в браузере и никуда не отправляются.</p>
+  </div>
+</section>
+</main>
+
+<datalist id="accList"></datalist>
+<dialog id="pick" aria-labelledby="pickTitle"><div class="pad">
+  <div class="head"><h2 id="pickTitle">Какие счета показать</h2><button class="x" id="pickClose" aria-label="Закрыть">✕</button></div>
+  <p class="note">Отметьте нужные счета. Таблица, риски и граф покажут только их.</p>
+  <div class="tools"><input type="search" id="pickSearch" placeholder="Номер счёта" aria-label="Найти счёт"><select id="pickSort" aria-label="Порядок счетов"><option value="score">Сначала рискованные</option><option value="turn">Сначала с большим оборотом</option><option value="count">Сначала самые активные</option><option value="id">По номеру</option></select></div>
+  <div class="chips"><button id="pickHigh">Все с высоким риском</button><button id="pickFound">Все найденные</button><button id="pickNone">Снять все</button></div>
+  <label class="paste">Или вставьте список номеров<textarea id="pickPaste" rows="2" placeholder="ACC0127, ACC0108, ACC0216"></textarea></label>
+  <p class="note" id="pickInfo" role="status"></p>
+  <ul class="plist" id="pickList"></ul>
+  <div class="done"><button class="btn" id="pickDone">Показать</button></div>
+</div></dialog>
+<dialog id="card" aria-labelledby="cardTitle"><div id="cardBody"></div></dialog>
+
+<script src="js/parse.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/board.js"></script>
+<script src="js/crypto.js"></script>
+<script src="js/assistant.js"></script>
+<script src="js/report.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
